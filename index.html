@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Med Logger">
+<title>Med Logger</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --blue: #2B7FE0;
+    --blue-light: #EBF3FD;
+    --blue-dark: #1458A8;
+    --green: #1A9E6A;
+    --green-light: #E6F7F1;
+    --red: #D94040;
+    --red-light: #FDEAEA;
+    --gray-50: #F7F7F8;
+    --gray-100: #EEEEF0;
+    --gray-200: #DDDDE0;
+    --gray-400: #9999A0;
+    --gray-600: #555560;
+    --gray-900: #111118;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--gray-50);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    color: var(--gray-900);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 0 0 100px;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .top-bar {
+    background: white;
+    padding: 56px 20px 16px;
+    border-bottom: 1px solid var(--gray-100);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .top-bar h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--gray-900);
+  }
+  .top-bar p {
+    font-size: 13px;
+    color: var(--gray-400);
+    margin-top: 2px;
+  }
+
+  /* Sections */
+  .section { padding: 20px 20px 0; }
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gray-400);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 10px;
+  }
+
+  /* Voice button */
+  .mic-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: white;
+    border: 1.5px solid var(--gray-200);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--gray-900);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mic-btn:active { transform: scale(0.97); }
+  .mic-btn.listening {
+    background: var(--red-light);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .mic-icon {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--blue-light);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .mic-btn.listening .mic-icon { background: var(--red-light); }
+  .mic-icon svg { width: 18px; height: 18px; fill: var(--blue); }
+  .mic-btn.listening .mic-icon svg { fill: var(--red); }
+
+  /* Status */
+  .status {
+    margin-top: 8px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--gray-100);
+    font-size: 13px;
+    color: var(--gray-600);
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status.success { background: var(--green-light); color: var(--green); }
+  .status.error { background: var(--red-light); color: var(--red); }
+
+  /* Meds grid */
+  .meds-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .med-btn {
+    padding: 12px 12px;
+    border-radius: var(--radius-sm);
+    background: white;
+    border: 1.5px solid var(--gray-200);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-900);
+    text-align: left;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: all 0.1s;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+  }
+  .med-btn:active { transform: scale(0.96); }
+  .med-btn.selected {
+    background: var(--blue-light);
+    border-color: var(--blue);
+    color: var(--blue-dark);
+    font-weight: 600;
+  }
+
+  /* Time + log */
+  .time-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .time-row label {
+    font-size: 14px;
+    color: var(--gray-600);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .time-row input[type=time] {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--gray-200);
+    background: white;
+    font-size: 16px;
+    color: var(--gray-900);
+    font-family: -apple-system, sans-serif;
+    -webkit-appearance: none;
+  }
+  .time-row input[type=time]:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+
+  .log-btn {
+    width: 100%;
+    padding: 15px;
+    border-radius: var(--radius-md);
+    background: var(--blue);
+    border: none;
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: -0.2px;
+    transition: all 0.15s;
+  }
+  .log-btn:active { transform: scale(0.97); background: var(--blue-dark); }
+  .log-btn:disabled {
+    background: var(--gray-200);
+    color: var(--gray-400);
+    cursor: default;
+  }
+  .log-btn:disabled:active { transform: none; }
+
+  /* Log list */
+  .log-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .log-item {
+    background: white;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--gray-100);
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .log-left { flex: 1; min-width: 0; }
+  .log-med {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gray-900);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .log-time {
+    font-size: 12px;
+    color: var(--gray-400);
+    margin-top: 2px;
+  }
+  .log-del {
+    background: var(--gray-100);
+    border: none;
+    border-radius: 50%;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.1s;
+  }
+  .log-del:active { background: var(--red-light); }
+  .log-del svg { width: 14px; height: 14px; stroke: var(--gray-400); }
+  .log-del:active svg { stroke: var(--red); }
+
+  .empty {
+    text-align: center;
+    padding: 24px 0;
+    font-size: 14px;
+    color: var(--gray-400);
+  }
+
+  /* Export */
+  .export-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    background: white;
+    border: 1.5px solid var(--gray-200);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gray-600);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .export-btn:active { transform: scale(0.97); background: var(--gray-50); }
+  .export-btn svg { width: 18px; height: 18px; stroke: var(--gray-400); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--gray-900);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 100px;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .divider { height: 1px; background: var(--gray-100); margin: 24px 20px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="top-bar">
+    <h1>💊 Med Logger</h1>
+    <p>Speak or tap to log your medication</p>
+  </div>
+
+  <div class="section" style="padding-top:20px;">
+    <div class="section-label">Voice</div>
+    <button class="mic-btn" id="micBtn" onclick="toggleListen()">
+      <div class="mic-icon">
+        <svg id="micSvg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-6 9a6 6 0 0 0 12 0h2a8 8 0 0 1-7 7.93V21h-2v-3.07A8 8 0 0 1 4 10h2z"/>
+        </svg>
+      </div>
+      <span id="micLabel">Tap to speak</span>
+    </button>
+    <div class="status" id="status">
+      Say something like "I took Pantoprazole at 7am"
+    </div>
+  </div>
+
+  <div class="section" style="padding-top:20px;">
+    <div class="section-label">Or tap a medication</div>
+    <div class="meds-grid" id="medsGrid"></div>
+  </div>
+
+  <div class="section" style="padding-top:20px;">
+    <div class="section-label">Time taken</div>
+    <div class="time-row">
+      <label>🕐 Time</label>
+      <input type="time" id="timeInput">
+    </div>
+    <button class="log-btn" id="logBtn" onclick="logEntry()" disabled>
+      Log medication
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section" style="padding-top:20px;">
+    <div class="section-label">Today's log</div>
+    <div class="log-list" id="logList">
+      <p class="empty">No entries yet</p>
+    </div>
+  </div>
+
+  <div class="section" style="padding-top:16px;">
+    <button class="export-btn" onclick="exportCSV()">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Export as CSV
+    </button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MEDS = [
+  "Pantoprazole 40mg","Progesterone 100mg","Rosuvastatin 20mg","Duloxetine 60mg",
+  "Synthroid mcg","Tramadol 50mg","Tizanidine 4mg","Doxazosin Mesylate 1mg",
+  "Metoprolol Succinate 50mg","Amlodipine Besylate 5mg","Gabapentin 300mg",
+  "Spironolactone 25mg","Minoxidil 2.5mg","Naproxen"
+];
+
+let selectedMed = null;
+let entries = JSON.parse(localStorage.getItem('med-entries') || '[]');
+let recognition = null;
+let listening = false;
+
+function init() {
+  const grid = document.getElementById('medsGrid');
+  MEDS.forEach(med => {
+    const btn = document.createElement('button');
+    btn.className = 'med-btn';
+    btn.textContent = med;
+    btn.onclick = () => selectMed(med, btn);
+    grid.appendChild(btn);
+  });
+  const now = new Date();
+  document.getElementById('timeInput').value =
+    String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  renderLog();
+}
+
+function selectMed(med, btn) {
+  selectedMed = med;
+  document.querySelectorAll('.med-btn').forEach(b => b.classList.remove('selected'));
+  if (btn) btn.classList.add('selected');
+  document.getElementById('logBtn').disabled = false;
+  setStatus('Selected: ' + med, '');
+}
+
+function setStatus(msg, type) {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.className = 'status' + (type ? ' ' + type : '');
+}
+
+function toggleListen() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    setStatus('Voice not available in this browser. Use the tap buttons below.', 'error');
+    return;
+  }
+  if (listening) { recognition.stop(); return; }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 3;
+
+  recognition.onstart = () => {
+    listening = true;
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('micLabel').textContent = 'Listening… tap to stop';
+    setStatus('Listening…', '');
+  };
+
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript.toLowerCase();
+    setStatus('Heard: "' + transcript + '"', '');
+    parseSpeech(transcript);
+  };
+
+  recognition.onerror = () => setStatus('Could not hear clearly — try again.', 'error');
+
+  recognition.onend = () => {
+    listening = false;
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micLabel').textContent = 'Tap to speak';
+  };
+
+  recognition.start();
+}
+
+function parseSpeech(text) {
+  let matched = null, bestScore = 0;
+  MEDS.forEach(med => {
+    const words = med.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(' ').filter(Boolean);
+    let score = words.filter(w => text.includes(w)).length;
+    const ratio = score / words.length;
+    if (ratio > bestScore) { bestScore = ratio; matched = med; }
+  });
+
+  if (matched && bestScore >= 0.4) {
+    const btn = [...document.querySelectorAll('.med-btn')].find(b => b.textContent === matched);
+    selectMed(matched, btn);
+  }
+
+  const timeMatch = text.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+  if (timeMatch) {
+    let h = parseInt(timeMatch[1]);
+    const m = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
+    const ampm = timeMatch[3].toLowerCase();
+    if (ampm === 'pm' && h < 12) h += 12;
+    if (ampm === 'am' && h === 12) h = 0;
+    if (h >= 0 && h <= 23) {
+      document.getElementById('timeInput').value =
+        String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+    }
+  }
+}
+
+function logEntry() {
+  if (!selectedMed) return;
+  const timeVal = document.getElementById('timeInput').value;
+  const now = new Date();
+  const dateStr = (now.getMonth()+1) + '/' + now.getDate() + '/' + now.getFullYear();
+  let displayTime = timeVal;
+  if (timeVal) {
+    const [h, m] = timeVal.split(':').map(Number);
+    displayTime = (h % 12 || 12) + ':' + String(m).padStart(2,'0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+  }
+  const entry = { date: dateStr, med: selectedMed, time: displayTime, ts: Date.now() };
+  entries.unshift(entry);
+  save();
+  renderLog();
+  showToast('✓ Logged ' + selectedMed);
+  selectedMed = null;
+  document.querySelectorAll('.med-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('logBtn').disabled = true;
+  setStatus('Say something like "I took Pantoprazole at 7am"', '');
+}
+
+function deleteEntry(ts) {
+  entries = entries.filter(e => e.ts !== ts);
+  save();
+  renderLog();
+}
+
+function renderLog() {
+  const list = document.getElementById('logList');
+  if (!entries.length) { list.innerHTML = '<p class="empty">No entries yet</p>'; return; }
+  list.innerHTML = '';
+  entries.forEach(e => {
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `
+      <div class="log-left">
+        <div class="log-med">${e.med}</div>
+        <div class="log-time">${e.date} &middot; ${e.time}</div>
+      </div>
+      <button class="log-del" onclick="deleteEntry(${e.ts})" aria-label="Delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function save() {
+  localStorage.setItem('med-entries', JSON.stringify(entries));
+}
+
+function exportCSV() {
+  if (!entries.length) { showToast('No entries to export yet'); return; }
+  const rows = [['Date','Medication','Time']];
+  [...entries].reverse().forEach(e => rows.push([e.date, e.med, e.time]));
+  const csv = rows.map(r => r.map(v => '"' + v + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'medications_' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('CSV exported!');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+init();
+</script>
+</body>
+</html>
