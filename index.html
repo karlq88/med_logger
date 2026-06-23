@@ -307,6 +307,18 @@
   </div>
 
   <div class="section" style="padding-top:20px;">
+    <div class="section-label">Quick log</div>
+    <button class="log-btn" onclick="logMorningMeds()" style="background:var(--green); display:flex; align-items:center; justify-content:center; gap:8px;">
+      🌅 Log Morning Meds (7)
+    </button>
+    <div style="font-size:12px; color:var(--gray-400); margin-top:6px; line-height:1.5; padding:0 2px;">
+      Pantoprazole · Synthroid · Rosuvastatin · Metoprolol · Duloxetine · Naproxen · Minoxidil
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section" style="padding-top:20px;">
     <div class="section-label">Voice</div>
     <button class="mic-btn" id="micBtn" onclick="toggleListen()">
       <div class="mic-icon">
@@ -318,6 +330,19 @@
     </button>
     <div class="status" id="status">
       Say something like "I took Pantoprazole at 7am"
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <input type="text" id="textInput" placeholder='Or type: "pantoprazole 7am"'
+        style="flex:1; padding:11px 14px; border-radius:10px; border:1.5px solid var(--gray-200);
+               background:white; font-size:15px; color:var(--gray-900); font-family:-apple-system,sans-serif;"
+        onkeydown="if(event.key==='Enter'){parseText()}"
+      >
+      <button onclick="parseText()"
+        style="padding:11px 16px; border-radius:10px; background:var(--gray-100);
+               border:1.5px solid var(--gray-200); font-size:14px; font-weight:600;
+               color:var(--gray-600); cursor:pointer; white-space:nowrap;">
+        Go
+      </button>
     </div>
   </div>
 
@@ -389,6 +414,30 @@ function init() {
   renderLog();
 }
 
+const MORNING_MEDS = [
+  "Pantoprazole 40mg",
+  "Synthroid mcg",
+  "Rosuvastatin 20mg",
+  "Metoprolol Succinate 50mg",
+  "Duloxetine 60mg",
+  "Naproxen",
+  "Minoxidil 2.5mg"
+];
+
+function logMorningMeds() {
+  const now = new Date();
+  const dateStr = (now.getMonth()+1) + '/' + now.getDate() + '/' + now.getFullYear();
+  const h = now.getHours(), m = now.getMinutes();
+  const displayTime = (h % 12 || 12) + ':' + String(m).padStart(2,'0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+
+  MORNING_MEDS.forEach(med => {
+    entries.unshift({ date: dateStr, med: med, time: displayTime, ts: Date.now() + Math.random() });
+  });
+  save();
+  renderLog();
+  showToast('✓ Logged 7 morning meds!');
+}
+
 function selectMed(med, btn) {
   selectedMed = med;
   document.querySelectorAll('.med-btn').forEach(b => b.classList.remove('selected'));
@@ -406,30 +455,37 @@ function setStatus(msg, type) {
 function toggleListen() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    setStatus('Voice not available in this browser. Use the tap buttons below.', 'error');
+    setStatus('Voice not available — use the tap buttons or type below.', 'error');
     return;
   }
   if (listening) { recognition.stop(); return; }
 
   recognition = new SpeechRecognition();
   recognition.lang = 'en-US';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 3;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  recognition.continuous = false;
 
   recognition.onstart = () => {
     listening = true;
     document.getElementById('micBtn').classList.add('listening');
     document.getElementById('micLabel').textContent = 'Listening… tap to stop';
-    setStatus('Listening…', '');
+    setStatus('Listening — speak now…', '');
   };
 
   recognition.onresult = (e) => {
-    const transcript = e.results[0][0].transcript.toLowerCase();
+    let transcript = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    transcript = transcript.toLowerCase();
     setStatus('Heard: "' + transcript + '"', '');
     parseSpeech(transcript);
   };
 
-  recognition.onerror = () => setStatus('Could not hear clearly — try again.', 'error');
+  recognition.onerror = (e) => {
+    setStatus('Error: ' + (e.error || 'try again') + ' — or use tap/type below.', 'error');
+  };
 
   recognition.onend = () => {
     listening = false;
@@ -437,7 +493,20 @@ function toggleListen() {
     document.getElementById('micLabel').textContent = 'Tap to speak';
   };
 
-  recognition.start();
+  try {
+    recognition.start();
+  } catch(e) {
+    setStatus('Could not start mic — try again.', 'error');
+  }
+}
+
+function parseText() {
+  const input = document.getElementById('textInput');
+  const text = input.value.trim().toLowerCase();
+  if (!text) return;
+  setStatus('Processing: "' + text + '"', '');
+  parseSpeech(text);
+  input.value = '';
 }
 
 function parseSpeech(text) {
