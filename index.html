@@ -365,6 +365,35 @@
   <div class="divider"></div>
 
   <div class="section" style="padding-top:20px;">
+    <div class="section-label">📝 Notes</div>
+    <button class="mic-btn" id="noteMicBtn" onclick="toggleNoteListen()">
+      <div class="mic-icon" id="noteMicIcon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-6 9a6 6 0 0 0 12 0h2a8 8 0 0 1-7 7.93V21h-2v-3.07A8 8 0 0 1 4 10h2z"/>
+        </svg>
+      </div>
+      <span id="noteMicLabel">Tap to speak a note</span>
+    </button>
+    <textarea id="noteInput" rows="3" placeholder="Or type your note here…"
+      style="width:100%; margin-top:8px; padding:12px 14px; border-radius:10px;
+             border:1.5px solid var(--gray-200); background:white; font-size:15px;
+             color:var(--gray-900); font-family:-apple-system,sans-serif;
+             resize:none; line-height:1.5; display:block;"></textarea>
+    <button class="log-btn" onclick="logNote()" style="margin-top:8px; background:var(--green);">
+      Save Note
+    </button>
+  </div>
+
+  <div class="section" style="padding-top:16px;">
+    <div class="section-label">Notes log</div>
+    <div class="log-list" id="noteList">
+      <p class="empty">No notes yet</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section" style="padding-top:20px;">
     <div class="section-label">Today's log</div>
     <div class="log-list" id="logList">
       <p class="empty">No entries yet</p>
@@ -378,7 +407,7 @@
         <polyline points="7 10 12 15 17 10"/>
         <line x1="12" y1="15" x2="12" y2="3"/>
       </svg>
-      Export as CSV
+      Export as CSV (meds + notes)
     </button>
   </div>
 
@@ -396,8 +425,11 @@ const MEDS = [
 
 let selectedMed = null;
 let entries = JSON.parse(localStorage.getItem('med-entries') || '[]');
+let notes = JSON.parse(localStorage.getItem('med-notes') || '[]');
 let recognition = null;
+let noteRecognition = null;
 let listening = false;
+let noteListening = false;
 
 function init() {
   const grid = document.getElementById('medsGrid');
@@ -412,6 +444,7 @@ function init() {
   document.getElementById('timeInput').value =
     String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
   renderLog();
+  renderNoteLog();
 }
 
 const MORNING_MEDS = [
@@ -590,16 +623,118 @@ function save() {
   localStorage.setItem('med-entries', JSON.stringify(entries));
 }
 
+function toggleNoteListen() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('noteInput').placeholder = 'Voice not available — type your note here.';
+    return;
+  }
+  if (noteListening) { noteRecognition.stop(); return; }
+
+  noteRecognition = new SpeechRecognition();
+  noteRecognition.lang = 'en-US';
+  noteRecognition.interimResults = true;
+  noteRecognition.continuous = false;
+
+  noteRecognition.onstart = () => {
+    noteListening = true;
+    document.getElementById('noteMicBtn').classList.add('listening');
+    document.getElementById('noteMicLabel').textContent = 'Listening… tap to stop';
+  };
+
+  noteRecognition.onresult = (e) => {
+    let transcript = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    document.getElementById('noteInput').value = transcript;
+  };
+
+  noteRecognition.onerror = () => {
+    document.getElementById('noteMicBtn').classList.remove('listening');
+    document.getElementById('noteMicLabel').textContent = 'Tap to speak a note';
+    noteListening = false;
+  };
+
+  noteRecognition.onend = () => {
+    noteListening = false;
+    document.getElementById('noteMicBtn').classList.remove('listening');
+    document.getElementById('noteMicLabel').textContent = 'Tap to speak a note';
+  };
+
+  try { noteRecognition.start(); } catch(e) {}
+}
+
+function logNote() {
+  const text = document.getElementById('noteInput').value.trim();
+  if (!text) { showToast('Please enter a note first'); return; }
+  const now = new Date();
+  const dateStr = (now.getMonth()+1) + '/' + now.getDate() + '/' + now.getFullYear();
+  const h = now.getHours(), m = now.getMinutes();
+  const displayTime = (h % 12 || 12) + ':' + String(m).padStart(2,'0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+  const note = { date: dateStr, time: displayTime, text: text, ts: Date.now() };
+  notes.unshift(note);
+  saveNotes();
+  renderNoteLog();
+  document.getElementById('noteInput').value = '';
+  showToast('✓ Note saved');
+}
+
+function deleteNote(ts) {
+  notes = notes.filter(n => n.ts !== ts);
+  saveNotes();
+  renderNoteLog();
+}
+
+function renderNoteLog() {
+  const list = document.getElementById('noteList');
+  if (!notes.length) { list.innerHTML = '<p class="empty">No notes yet</p>'; return; }
+  list.innerHTML = '';
+  notes.forEach(n => {
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.style.alignItems = 'flex-start';
+    item.innerHTML = `
+      <div class="log-left">
+        <div class="log-med" style="white-space:normal; font-weight:500;">${n.text}</div>
+        <div class="log-time">${n.date} &middot; ${n.time}</div>
+      </div>
+      <button class="log-del" onclick="deleteNote(${n.ts})" aria-label="Delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function saveNotes() {
+  localStorage.setItem('med-notes', JSON.stringify(notes));
+}
+
 function exportCSV() {
-  if (!entries.length) { showToast('No entries to export yet'); return; }
-  const rows = [['Date','Medication','Time']];
-  [...entries].reverse().forEach(e => rows.push([e.date, e.med, e.time]));
-  const csv = rows.map(r => r.map(v => '"' + v + '"').join(',')).join('\n');
+  if (!entries.length && !notes.length) { showToast('No entries to export yet'); return; }
+  let csv = '';
+  if (entries.length) {
+    csv += 'MEDICATIONS\n';
+    csv += '"Date","Medication","Time"\n';
+    [...entries].reverse().forEach(e => {
+      csv += `"${e.date}","${e.med}","${e.time}"\n`;
+    });
+  }
+  if (notes.length) {
+    csv += '\nNOTES\n';
+    csv += '"Date","Time","Note"\n';
+    [...notes].reverse().forEach(n => {
+      csv += `"${n.date}","${n.time}","${n.text.replace(/"/g, '""')}"\n`;
+    });
+  }
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'medications_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.download = 'med_log_' + new Date().toISOString().slice(0,10) + '.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
